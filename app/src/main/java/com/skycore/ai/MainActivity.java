@@ -9,15 +9,34 @@ import android.webkit.WebSettings;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.PermissionRequest;
+import android.webkit.JavascriptInterface;
+import android.speech.tts.TextToSpeech;
+
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
     private WebView webView;
     private PermissionRequest pendingRequest;
+    private TextToSpeech tts;
+    private String pendingText = "";
+    private String pendingLanguage = "te-IN";
+    private boolean ttsReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true;
+
+                if (!pendingText.isEmpty()) {
+                    speakNow(pendingText, pendingLanguage);
+                    pendingText = "";
+                }
+            }
+        });
 
         webView = new WebView(this);
 
@@ -25,6 +44,8 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+
+        webView.addJavascriptInterface(new VoiceBridge(), "AndroidVoice");
 
         webView.setWebViewClient(new WebViewClient());
 
@@ -65,6 +86,36 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    private class VoiceBridge {
+
+        @JavascriptInterface
+        public void speak(String text, String language) {
+            runOnUiThread(() -> {
+                if (ttsReady) {
+                    speakNow(text, language);
+                } else {
+                    pendingText = text;
+                    pendingLanguage = language;
+                }
+            });
+        }
+    }
+
+    private void speakNow(String text, String language) {
+        if (tts == null || text == null || text.isEmpty()) return;
+
+        Locale locale = Locale.forLanguageTag(language);
+        int result = tts.setLanguage(locale);
+
+        if (result == TextToSpeech.LANG_MISSING_DATA ||
+            result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(Locale.ENGLISH);
+        }
+
+        tts.setSpeechRate(0.95f);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SKYCORE_REPLY");
+    }
+
     @Override
     public void onRequestPermissionsResult(
         int requestCode,
@@ -87,6 +138,20 @@ public class MainActivity extends Activity {
 
             pendingRequest = null;
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
+
+        if (webView != null) {
+            webView.destroy();
+        }
+
+        super.onDestroy();
     }
 
     @Override
