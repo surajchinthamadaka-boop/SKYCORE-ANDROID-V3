@@ -2,23 +2,38 @@ package com.skycore.ai;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.graphics.Color;
-import android.view.Gravity;
-import android.widget.TextView;
+import android.webkit.WebView;
+import android.webkit.WebSettings;
+import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
+
+    private WebView webView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        TextView screen = new TextView(this);
-        screen.setText("SKYCORE AI\n\nAndroid App Started Successfully!");
-        screen.setTextSize(22);
-        screen.setTextColor(Color.WHITE);
-        screen.setBackgroundColor(Color.rgb(5, 11, 22));
-        screen.setGravity(Gravity.CENTER);
+        webView = new WebView(this);
 
-        setContentView(screen);
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+
+        webView.setWebViewClient(new WebViewClient());
+
+        setContentView(webView);
+
+        webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
     }
 }
