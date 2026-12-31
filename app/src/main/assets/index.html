@@ -101,7 +101,7 @@ if (SpeechRecognition) {
   recognition = new SpeechRecognition();
   recognition.lang = "te-IN";
   recognition.continuous = true;
-  recognition.interimResults = false;
+  recognition.interimResults = true;
 
   recognition.onstart = () => {
     listening = true;
@@ -116,6 +116,7 @@ if (SpeechRecognition) {
     if (!result.isFinal) return;
 
     const command = result[0].transcript.trim();
+console.log("Recognized command:", command);
 
     if (!command) return;
 
@@ -326,6 +327,7 @@ async function processCommand(text) {
   }
 
   try {
+    const startTime = Date.now();
     const response = await fetch("https://script.google.com/macros/s/AKfycbzciuNZJKFIeGvPFsi_ooThp_uVS8GymZZf5LwETB74FSWo9U8FOuJeN2fUIBbTe15hxA/exec", {
       method: "POST",
       headers: {
@@ -337,7 +339,9 @@ async function processCommand(text) {
     });
 
     const result = await response.json();
-
+const responseTime = Date.now() - startTime;
+console.log("Gemini response time:", responseTime, "ms");
+   
     if (!result.success) {
       throw new Error(result.answer);
     }
