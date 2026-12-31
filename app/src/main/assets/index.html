@@ -1,0 +1,404 @@
+
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>SKYCORE AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:20px;background:#080d18;
+ color:white;font-family:Arial,sans-serif
+}
+header{display:flex;justify-content:space-between}
+.logo{font-size:25px;font-weight:bold;color:#42d9ff}
+.status{color:#55e6a5;font-size:12px}
+.card{
+ background:#111d30;border:1px solid #233752;
+ border-radius:16px;padding:20px;margin-top:20px
+}
+.center{text-align:center}
+.mic{
+ width:90px;height:90px;border-radius:50%;
+ border:2px solid #42d9ff;background:#102b43;
+ color:#42d9ff;font-size:35px;margin:20px;
+}
+button{cursor:pointer}
+#voice{color:#42d9ff}
+#result{
+ background:#080d18;padding:15px;border-radius:10px;
+ min-height:55px;color:#bdeaff;line-height:1.6
+}
+#reply{
+ background:#080d18;padding:15px;border-radius:10px;
+ min-height:55px;color:#55e6a5;line-height:1.6
+}
+.small{font-size:13px;color:#91a8c2}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">SKYCORE AI</div>
+ <div class="status">● ONLINE</div>
+</header>
+
+<div class="card center">
+ <h2>Personal AI Assistant</h2>
+ <p class="small">Welcome, Sura!</p>
+ <button class="mic" onclick="toggleVoice()" id="mic">🎙️</button>
+ <p id="voice">AI Brain Ready</p>
+ <p class="small">Tap and speak to SKYCORE</p>
+</div>
+
+<div class="card">
+ <h3>Recognized Command</h3>
+ <div id="result">Waiting for your voice...</div>
+</div>
+
+<div class="card">
+ <h3>SKYCORE AI Response</h3>
+ <div id="reply">Hello Sura! నేను సిద్ధంగా ఉన్నాను.</div>
+ <button onclick="speak(lastReply)"
+ style="margin-top:15px;padding:12px;background:#123d58;
+ color:white;border:1px solid #42d9ff;border-radius:10px">
+ 🔊 Repeat Reply
+ </button>
+</div>
+
+<div class="card">
+ <h3>AI Memory</h3>
+ <p id="memory" class="small">Name: Sura</p>
+ <p class="small">Memory: Local browser storage</p>
+</div>
+
+<div class="card">
+ <h3>System Activity</h3>
+ <p id="log" class="small">AI Brain initialized.</p>
+</div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+let userName = localStorage.getItem("skycore_name") || "Sura";
+let listening = false;
+let speaking = false;
+let autoListen = false;
+let lastReply = "";
+
+$("memory").textContent = "Name: " + userName;
+
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+let recognition = null;
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "te-IN";
+  recognition.continuous = true;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    listening = true;
+    $("mic").textContent = "⏹";
+    $("voice").textContent = "Listening continuously...";
+  };
+
+  recognition.onresult = event => {
+    const result =
+      event.results[event.results.length - 1];
+
+    if (!result.isFinal) return;
+
+    const command = result[0].transcript.trim();
+
+    if (!command) return;
+
+    $("result").textContent = command;
+    processCommand(command);
+  };
+
+  recognition.onerror = event => {
+    $("log").textContent =
+      "Voice status: " + event.error;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+
+    if (autoListen && !speaking) {
+      setTimeout(startListening, 700);
+    } else if (!autoListen) {
+      $("mic").textContent = "🎙️";
+      $("voice").textContent = "Paused";
+    }
+  };
+}
+
+function startListening() {
+  if (!recognition || listening || speaking ||
+      !autoListen) return;
+
+  try {
+    recognition.start();
+  } catch (error) {
+    $("log").textContent = error.message;
+  }
+}
+
+function toggleVoice() {
+  if (!recognition) {
+    $("voice").textContent =
+      "Speech recognition not supported";
+    return;
+  }
+
+  if (autoListen) {
+    autoListen = false;
+    if (listening) recognition.stop();
+    $("mic").textContent = "🎙️";
+    $("voice").textContent = "Listening paused";
+  } else {
+    autoListen = true;
+    $("voice").textContent = "Starting voice engine...";
+    startListening();
+  }
+}
+
+// Detect the language from recognized text
+function detectLanguage(text) {
+  return /[\u0C00-\u0C7F]/.test(text)
+    ? "te-IN"
+    : "en-IN";
+}
+
+
+// Think Function
+function think(text) {
+  const msg = text.toLowerCase().trim();
+  const lang = detectLanguage(text);
+  const te = lang === "te-IN";
+
+  // Greetings
+  if (/హలో|నమస్కారం|హాయ్|hello|hi|hey/.test(msg)) {
+    return {
+      lang,
+      answer: te
+        ? "నమస్కారం " + userName + "! నేను SKYCORE AI. మీతో మాట్లాడటం ఆనందంగా ఉంది!"
+        : "Hello " + userName + "! I am SKYCORE AI. Nice to talk with you!"
+    };
+  }
+
+  // Name
+  if (/నా పేరు|నా నేమ్|what is my name|my name/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "మీ పేరు " + userName + "." : "Your name is " + userName + "."
+    };
+  }
+
+  // Assistant identity
+  if (/నీ పేరు|నీ నేమ్|నీ పేరు ఏంటి|your name|who are you/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "నేను మీ SKYCORE AI Assistant!" : "I am your SKYCORE AI Assistant!"
+    };
+  }
+
+  // How are you
+  if (/ఎలా ఉన్నావు|బాగున్నావా|how are you/.test(msg)) {
+    return {
+      lang,
+      answer: te
+        ? "నేను చాలా బాగున్నాను! మీరు ఎలా ఉన్నారు?"
+        : "I am doing great! How are you?"
+    };
+  }
+
+  // User feeling
+  if (/నేను బాగున్నాను|నేను బాగున్నా|i am fine|i am good|doing good/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "చాలా సంతోషం! ఈరోజు ఏం మాట్లాడుకుందాం?" : "That's wonderful! What shall we talk about today?"
+    };
+  }
+
+  // What are you doing
+  if (/ఏం చేస్తున్నావు|ఏమి చేస్తున్నావు|what are you doing/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "మీతో మాట్లాడుతున్నాను! మీకు ఎలా సహాయం చేయాలి?" : "I am talking with you! How can I help?"
+    };
+  }
+
+  // Favorite color
+  if (/నీకు ఇష్టమైన రంగు|favorite color|favourite colour/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "నాకు నీలం రంగు అంటే ఇష్టం!" : "I like blue! It reminds me of technology."
+    };
+  }
+
+  // Time
+  if (/సమయం|టైం|ఎంత టైం|time/.test(msg)) {
+    const currentTime = new Date().toLocaleTimeString(
+      te ? "te-IN" : "en-US",
+      { hour: "numeric", minute: "2-digit" }
+    );
+    return {
+      lang,
+      answer: te ? "ఇప్పుడు సమయం " + currentTime : "The current time is " + currentTime
+    };
+  }
+
+  // Date
+  if (/ఈరోజు తేదీ|తేదీ|డేట్|date|today/.test(msg)) {
+    const today = new Date().toLocaleDateString(
+      te ? "te-IN" : "en-US",
+      { day: "numeric", month: "long", year: "numeric" }
+    );
+    return {
+      lang,
+      answer: te ? "ఈరోజు తేదీ " + today : "Today's date is " + today
+    };
+  }
+
+  // Joke
+  if (/జోక్|నవ్వించు|joke|make me laugh/.test(msg)) {
+    return {
+      lang,
+      answer: te
+        ? "టీచర్: కంప్యూటర్ ఎందుకు చల్లగా ఉంటుంది? స్టూడెంట్: దానికి చాలా ఫ్యాన్స్ ఉంటారు కాబట్టి!"
+        : "Why was the computer cold? Because it left its Windows open!"
+    };
+  }
+
+  // Thanks
+  if (/ధన్యవాదాలు|థాంక్స్|thanks|thank you/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "మీకు స్వాగతం " + userName + "!" : "You're welcome " + userName + "!"
+    };
+  }
+
+  // Goodbye
+  if (/బై|వెళ్తున్నాను|goodbye|bye|see you/.test(msg)) {
+    return {
+      lang,
+      answer: te ? "మళ్లీ కలుద్దాం! జాగ్రత్తగా ఉండండి." : "Goodbye! Take care. Talk to you again!"
+    };
+  }
+
+  // Help
+  if (/సహాయం|హెల్ప్|help/.test(msg)) {
+    return {
+      lang,
+      answer: te
+        ? "నేను మీతో మాట్లాడగలను, జోక్స్ చెప్పగలను, సమయం మరియు తేదీ చెప్పగలను!"
+        : "I can chat with you, tell jokes, and give you the time and date!"
+    };
+  }
+
+  // Default
+  return {
+    lang,
+    answer: te
+      ? "అది ఆసక్తికరమైన విషయం! దాని గురించి మరింత చెప్పండి."
+      : "That's interesting! Tell me more about it."
+  };
+}
+
+// Process Voice Command
+async function processCommand(text) {
+  const output =
+    $("response") ||
+    $("answer") ||
+    $("reply") ||
+    $("output");
+
+  if (output) {
+    output.textContent = "SKYCORE AI is thinking...";
+  }
+
+  try {
+    const response = await fetch("https://script.google.com/macros/s/AKfycbzciuNZJKFIeGvPFsi_ooThp_uVS8GymZZf5LwETB74FSWo9U8FOuJeN2fUIBbTe15hxA/exec", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify({
+        message: text
+      })
+    });
+
+    const result = await response.json();
+
+    if (!result.success) {
+      throw new Error(result.answer);
+    }
+
+    if (output) {
+      output.textContent = result.answer;
+    }
+
+    speak(result.answer, detectLanguage(result.answer));
+
+  } catch (error) {
+    console.error("Gemini Error:", error);
+
+    if (output) {
+      output.textContent =
+        "Gemini connection failed: " + error.message;
+    }
+  }
+}
+// Voice output
+function speak(text, lang) {
+  if (!("speechSynthesis" in window)) {
+    console.log("Speech synthesis is not supported.");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = lang || "te-IN";
+  utterance.rate = 0.95;
+  utterance.pitch = 1;
+
+  const voices = window.speechSynthesis.getVoices();
+  const matchingVoice = voices.find(voice =>
+    voice.lang.toLowerCase().startsWith(
+      utterance.lang.toLowerCase().split("-")[0]
+    )
+  );
+
+  if (matchingVoice) {
+    utterance.voice = matchingVoice;
+  }
+
+  utterance.onstart = () => {
+    speaking = true;
+  };
+
+  utterance.onend = () => {
+    speaking = false;
+  };
+
+  utterance.onerror = () => {
+    speaking = false;
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+
+</script>
+
+</body>
+</html>
